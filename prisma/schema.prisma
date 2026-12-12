@@ -1,0 +1,336 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [vector]
+}
+
+enum UserRole {
+  SUPER_ADMIN
+  ADMIN_WHITELIST
+  USER
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  SUSPENDED
+}
+
+enum PdpaLane {
+  LANE_A_STANDARD
+  LANE_B_STRICT_PHI
+}
+
+enum TriageStatus {
+  PENDING
+  PROCESSED
+  SKIPPED
+  FAILED
+}
+
+enum KnowledgeSourceType {
+  FILE
+  LINE_MESSAGE
+  MANUAL
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+  EXPORT
+}
+
+model User {
+  id          String     @id @default(cuid())
+  lineUserId  String     @unique @map("line_user_id")
+  displayName String     @map("display_name")
+  pictureUrl  String?    @map("picture_url")
+  role        UserRole   @default(USER)
+  // Pending Gate: newly logged-in users have zero data access until SUPER_ADMIN approves.
+  status      UserStatus @default(PENDING)
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  agentScopes   UserAgentScope[]
+  uploadedFiles StoredFile[]
+  auditLogs     AuditLog[]
+  exportTokens  ExportToken[]
+
+  @@map("users")
+}
+
+model AgentConfig {
+  id           String   @id @default(cuid())
+  slug         String   @unique
+  name         String
+  description  String?
+  systemPrompt String   @map("system_prompt")
+  defaultModel String   @default("gemini-2.5-flash") @map("default_model")
+  isActive     Boolean  @default(true) @map("is_active")
+  isMaster     Boolean  @default(false) @map("is_master")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  userScopes      UserAgentScope[]
+  lineBots        LineBot[]
+  lineGroups      LineGroup[]
+  storedFiles     StoredFile[]
+  knowledgeChunks KnowledgeChunk[]
+  emsOperations   EmsOperation[]
+  emsIncidents    EmsIncident[]
+  emsResources    EmsResource[]
+  auditLogs       AuditLog[]
+  exportTokens    ExportToken[]
+  apiUsageLogs    ApiUsageLog[]
+
+  @@map("agent_configs")
+}
+
+model UserAgentScope {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  agentId     String   @map("agent_id")
+  canEditDb   Boolean  @default(false) @map("can_edit_db")
+  canExportDb Boolean  @default(false) @map("can_export_db")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  agent AgentConfig @relation(fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, agentId])
+  @@index([agentId])
+  @@map("user_agent_scopes")
+}
+
+model LineBot {
+  id                     String   @id @default(cuid())
+  botSlug                String   @unique @map("bot_slug")
+  name                   String
+  channelId              String   @map("channel_id")
+  // Encrypted at rest via AES-256-GCM using APP_ENCRYPTION_KEY.
+  encryptedChannelSecret String   @map("encrypted_channel_secret")
+  encryptedAccessToken   String   @map("encrypted_access_token")
+  agentId                String   @map("agent_id")
+  isMasterBot            Boolean  @default(false) @map("is_master_bot")
+  isActive               Boolean  @default(true) @map("is_active")
+  createdAt              DateTime @default(now()) @map("created_at")
+  updatedAt              DateTime @updatedAt @map("updated_at")
+
+  agent      AgentConfig @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  lineGroups LineGroup[]
+
+  @@index([agentId])
+  @@map("line_bots")
+}
+
+model LineGroup {
+  id          String   @id @default(cuid())
+  lineGroupId String   @unique @map("line_group_id")
+  groupName   String   @map("group_name")
+  lineBotId   String   @map("line_bot_id")
+  agentId     String   @map("agent_id")
+  pdpaLane    PdpaLane @default(LANE_A_STANDARD) @map("pdpa_lane")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  lineBot     LineBot      @relation(fields: [lineBotId], references: [id], onDelete: Restrict)
+  agent       AgentConfig  @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  rawMessages RawMessage[]
+
+  @@index([agentId])
+  @@index([lineBotId])
+  @@map("line_groups")
+}
+
+model RawMessage {
+  id               String       @id @default(cuid())
+  lineMessageId    String       @unique @map("line_message_id")
+  lineGroupId      String       @map("line_group_id")
+  senderLineUserId String       @map("sender_line_user_id")
+  messageType      String       @map("message_type")
+  rawTextRedacted  String?      @map("raw_text_redacted")
+  isNoise          Boolean      @default(false) @map("is_noise")
+  triageStatus     TriageStatus @default(PENDING) @map("triage_status")
+  receivedAt       DateTime     @map("received_at")
+  createdAt        DateTime     @default(now()) @map("created_at")
+
+  lineGroup       LineGroup        @relation(fields: [lineGroupId], references: [id], onDelete: Restrict)
+  storedFiles     StoredFile[]
+  knowledgeChunks KnowledgeChunk[]
+  emsOperations   EmsOperation[]
+  emsIncidents    EmsIncident[]
+  emsResources    EmsResource[]
+
+  @@index([lineGroupId, receivedAt])
+  @@index([triageStatus])
+  @@map("raw_messages")
+}
+
+model StoredFile {
+  id               String    @id @default(cuid())
+  lineMessageId    String?   @map("line_message_id")
+  agentId          String    @map("agent_id")
+  fileName         String    @map("file_name")
+  mimeType         String    @map("mime_type")
+  storagePath      String    @map("storage_path")
+  isEncryptedPhi   Boolean   @default(false) @map("is_encrypted_phi")
+  expiresAt        DateTime? @map("expires_at")
+  uploadedByUserId String?   @map("uploaded_by_user_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  rawMessage      RawMessage?      @relation(fields: [lineMessageId], references: [lineMessageId], onDelete: SetNull)
+  agent           AgentConfig      @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  uploadedByUser  User?            @relation(fields: [uploadedByUserId], references: [id], onDelete: SetNull)
+  knowledgeChunks KnowledgeChunk[]
+
+  @@index([agentId])
+  @@index([expiresAt])
+  @@map("stored_files")
+}
+
+model KnowledgeChunk {
+  id           String                      @id @default(cuid())
+  agentId      String                      @map("agent_id")
+  sourceType   KnowledgeSourceType         @map("source_type")
+  storedFileId String?                     @map("stored_file_id")
+  rawMessageId String?                     @map("raw_message_id")
+  content      String
+  metadataJson Json                        @map("metadata_json")
+  isActive     Boolean                     @default(true) @map("is_active")
+  version      Int                         @default(1)
+  embedding    Unsupported("vector(768)")?
+  createdAt    DateTime                    @default(now()) @map("created_at")
+
+  agent      AgentConfig @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  storedFile StoredFile? @relation(fields: [storedFileId], references: [id], onDelete: SetNull)
+  rawMessage RawMessage? @relation(fields: [rawMessageId], references: [id], onDelete: SetNull)
+
+  @@index([agentId, isActive])
+  @@map("knowledge_chunks")
+}
+
+model EmsOperation {
+  id               String    @id @default(cuid())
+  agentId          String    @map("agent_id")
+  operationDate    DateTime  @map("operation_date")
+  shift            String
+  caseType         String    @map("case_type")
+  severityLevel    String    @map("severity_level")
+  unitName         String    @map("unit_name")
+  callTime         DateTime? @map("call_time")
+  dispatchTime     DateTime? @map("dispatch_time")
+  sceneArrivalTime DateTime? @map("scene_arrival_time")
+  responseTimeMin  Float?    @map("response_time_min")
+  summary          String
+  sourceMessageId  String?   @map("source_message_id")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  agent         AgentConfig @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  sourceMessage RawMessage? @relation(fields: [sourceMessageId], references: [id], onDelete: SetNull)
+
+  @@index([agentId, operationDate])
+  @@map("ems_operations")
+}
+
+model EmsIncident {
+  id              String   @id @default(cuid())
+  agentId         String   @map("agent_id")
+  incidentDate    DateTime @map("incident_date")
+  category        String
+  summary         String
+  severity        String
+  status          String
+  sourceMessageId String?  @map("source_message_id")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  agent         AgentConfig @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  sourceMessage RawMessage? @relation(fields: [sourceMessageId], references: [id], onDelete: SetNull)
+
+  @@index([agentId, incidentDate])
+  @@map("ems_incidents")
+}
+
+model EmsResource {
+  id              String    @id @default(cuid())
+  agentId         String    @map("agent_id")
+  resourceType    String    @map("resource_type")
+  entityName      String    @map("entity_name")
+  statusOrDetail  String    @map("status_or_detail")
+  effectiveDate   DateTime? @map("effective_date")
+  contactInfo     String?   @map("contact_info")
+  sourceMessageId String?   @map("source_message_id")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  agent         AgentConfig @relation(fields: [agentId], references: [id], onDelete: Restrict)
+  sourceMessage RawMessage? @relation(fields: [sourceMessageId], references: [id], onDelete: SetNull)
+
+  @@index([agentId, resourceType])
+  @@map("ems_resources")
+}
+
+model AuditLog {
+  id          String      @id @default(cuid())
+  actorUserId String      @map("actor_user_id")
+  agentId     String?     @map("agent_id")
+  tableName   String      @map("table_name")
+  recordId    String      @map("record_id")
+  action      AuditAction
+  beforeJson  Json?       @map("before_json")
+  afterJson   Json?       @map("after_json")
+  ipAddress   String?     @map("ip_address")
+  // Append-only by design (no updatedAt) for immutable OWASP/PDPA audit compliance.
+  createdAt   DateTime    @default(now()) @map("created_at")
+
+  actor User         @relation(fields: [actorUserId], references: [id], onDelete: Restrict)
+  agent AgentConfig? @relation(fields: [agentId], references: [id], onDelete: SetNull)
+
+  @@index([tableName, recordId])
+  @@index([actorUserId, createdAt])
+  @@map("audit_logs")
+}
+
+model ExportToken {
+  id                String    @id @default(cuid())
+  tokenHash         String    @unique @map("token_hash")
+  requestedByUserId String    @map("requested_by_user_id")
+  agentId           String    @map("agent_id")
+  targetTable       String    @map("target_table")
+  // One-time 15-minute export link bound to the requesting Admin session.
+  expiresAt         DateTime  @map("expires_at")
+  usedAt            DateTime? @map("used_at")
+  createdAt         DateTime  @default(now()) @map("created_at")
+
+  requestedByUser User        @relation(fields: [requestedByUserId], references: [id], onDelete: Restrict)
+  agent           AgentConfig @relation(fields: [agentId], references: [id], onDelete: Restrict)
+
+  @@index([requestedByUserId, expiresAt])
+  @@map("export_tokens")
+}
+
+model ApiUsageLog {
+  id               String   @id @default(cuid())
+  agentId          String?  @map("agent_id")
+  modelName        String   @map("model_name")
+  taskType         String   @map("task_type")
+  inputTokens      Int      @map("input_tokens")
+  outputTokens     Int      @map("output_tokens")
+  estimatedCostThb Decimal  @map("estimated_cost_thb") @db.Decimal(12, 4)
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  agent AgentConfig? @relation(fields: [agentId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([agentId, createdAt])
+  @@map("api_usage_logs")
+}

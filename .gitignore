@@ -1,0 +1,40 @@
+# Environment files (never commit real secrets)
+.env
+.env.*
+!.env.example
+
+# Node.js & Next.js artifacts
+node_modules/
+.next/
+out/
+build/
+dist/
+coverage/
+src/generated/
+next-env.d.ts
+*.tsbuildinfo
+
+# Python doc-worker
+doc-worker/.venv/
+doc-worker/**/__pycache__/
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local uploads, encrypted PHI staging, backups & reverse proxy runtime config
+uploads/
+storage/
+tmp/
+backups/
+*.sql
+*.dump
+*.bak
+*.pem
+*.key
+Caddyfile
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log
+npm-debug.log*

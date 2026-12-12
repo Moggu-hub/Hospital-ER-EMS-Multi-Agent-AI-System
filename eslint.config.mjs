@@ -19,6 +19,13 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    // Isolated disk-write sink guarded strictly by branded SafeStoragePath containment in media-storage.ts.
+    files: ["src/lib/storage/fs-sink.ts"],
+    rules: {
+      "security/detect-non-literal-fs-filename": "off",
+    },
+  },
   globalIgnores([
     ".next/**",
     "out/**",

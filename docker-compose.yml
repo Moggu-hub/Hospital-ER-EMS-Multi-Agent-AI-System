@@ -1,3 +1,6 @@
+# Isolated Compose project name prevents container, network, and volume collisions on shared VPS hosts.
+name: er-line-ai
+
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -40,9 +43,15 @@ services:
   app:
     build:
       context: .
+      target: runner
     restart: unless-stopped
+    # Bind strictly to localhost so existing host reverse proxies (Caddy/Nginx) handle TLS without port 80/443 conflicts.
+    ports:
+      - "127.0.0.1:${APP_HOST_PORT:-3100}:3000"
     env_file:
       - .env
+    volumes:
+      - app_storage:/app/storage
     depends_on:
       db:
         condition: service_healthy
@@ -63,8 +72,23 @@ services:
     networks:
       - app-internal
 
+  migrate:
+    build:
+      context: .
+      target: migrator
+    profiles: ["tools"]
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["sh", "-c", "npx prisma migrate deploy && npm run db:seed"]
+    networks:
+      - app-internal
+
   caddy:
     image: caddy:2-alpine
+    profiles: ["standalone-caddy"]
     restart: unless-stopped
     ports:
       - "80:80"
@@ -84,6 +108,7 @@ services:
 
 volumes:
   pgdata:
+  app_storage:
   caddy_data:
   caddy_config:
 

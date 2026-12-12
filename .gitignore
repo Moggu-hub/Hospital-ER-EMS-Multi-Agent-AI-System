@@ -27,6 +27,7 @@ storage/
 tmp/
 backups/
 *.sql
+!prisma/migrations/**/*.sql
 *.dump
 *.bak
 *.pem

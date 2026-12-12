@@ -1,0 +1,42 @@
+Hospital ER/EMS Multi-Agent AI System
+Copyright 2026 Pittayut Jansutjawan
+
+This product includes software developed by Pittayut Jansutjawan
+and licensed under the Apache License, Version 2.0 (see LICENSE).
+
+================================================================================
+THIRD-PARTY SOFTWARE & ASSET NOTICES
+================================================================================
+
+This project integrates open-source packages and external services governed by
+their own respective licenses. Users and redistributors MUST comply with the
+applicable license terms of every third-party component installed or bundled:
+
+Core Application & Build Toolchain (Node.js / npm):
+- Next.js, React, React DOM (MIT License)
+- TypeScript, Zod, Tailwind CSS, PostCSS (MIT / Apache-2.0 Licenses)
+- Prisma ORM (`prisma`, `@prisma/client`, `@prisma/adapter-pg`) (Apache License 2.0)
+- Google Gen AI SDK (`@google/genai`) (Apache License 2.0)
+- `pg` (MIT License)
+- ESLint, `eslint-config-next`, `eslint-plugin-security`, Vitest, `tsx` (MIT / Apache-2.0)
+
+Database & Infrastructure:
+- PostgreSQL 16 (The PostgreSQL License)
+- `pgvector` (The PostgreSQL License)
+- Caddy Web Server (Apache License 2.0)
+
+Document & OCR Sidecar (`doc-worker` / Python):
+- FastAPI, Pydantic, Uvicorn, Pytest, httpx2 (MIT / BSD Licenses)
+
+Thai Official Correspondence Font Notice (Sprint 5+):
+- When generating Thai official documents (`.docx`) using `TH Sarabun New`,
+  deploying environments should obtain and install the official SIPA / NECTEC
+  font package (`TH Sarabun New` under GPL / Font Exception or official Thai
+  government distribution terms) directly on the host/container image.
+
+Trademark & API Attribution Notice:
+- "LINE", "LINE Login", and "LINE Messaging API" are trademarks of LY Corporation.
+- "Google", "Gemini", and "Google Drive" are trademarks of Google LLC.
+- Reference to third-party trademarks does not imply endorsement or affiliation.
+- Use of this software does NOT waive any medical or regulatory disclaimer set
+  forth in DISCLAIMER.md or the "AS IS" warranty disclaimer in LICENSE.

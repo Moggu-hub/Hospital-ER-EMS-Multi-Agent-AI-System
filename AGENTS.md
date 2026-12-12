@@ -8,8 +8,13 @@ The project owner is a physician (non-IT background). Every completed task MUST 
 ## Mandatory Governance Documents
 Read these before modifying code:
 1. [PROJECT_RULES.md](./PROJECT_RULES.md) — Binding architecture, strict TDD, OWASP/PDPA Section 26 security invariants, commenting discipline, and Thai reporting rules.
-2. [PROJECT_PLANS.md](./PROJECT_PLANS.md) — Sprint 0–6 roadmap, completed checkboxes, and Architecture Decision Records (ADRs).
-3. [HANDOVER_MANUAL.md](./HANDOVER_MANUAL.md) — Setup, environment variables, Docker/Caddy startup, PostgreSQL backup/restore, and troubleshooting.
+2. [REQUIREMENTS_SPEC.md](./REQUIREMENTS_SPEC.md) — Binding business, clinical, LINE Messaging API, model/embedding, Google Drive link, and operational specifications across Sprint 2–6.
+3. [PROJECT_PLANS.md](./PROJECT_PLANS.md) — Sprint 0–6 roadmap, completed checkboxes, and Architecture Decision Records (ADRs).
+4. [HANDOVER_MANUAL.md](./HANDOVER_MANUAL.md) — Setup, environment variables, Docker/Caddy startup, PostgreSQL backup/restore, and troubleshooting.
+5. [DEPLOY_VPS.md](./DEPLOY_VPS.md) — Shared-VPS container isolation, reverse-proxy setup, and 4-point Live Smoke Test checklist.
+6. [DISCLAIMER.md](./DISCLAIMER.md) & [SECURITY.md](./SECURITY.md) — Medical non-SaMD legal disclaimer, Apache-2.0 licensing (`LICENSE` / `NOTICE`), and vulnerability reporting policy.
+
+> **Licensing Invariant:** Source files under `src/` (excluding `src/generated/`), `scripts/`, `prisma/seed.ts`, and `doc-worker/app/` carry the Apache-2.0 SPDX license header (`Copyright 2026 Pittayut Jansutjawan`). Preserve this header when creating new source files.
 
 ## Project Skills (`.agents/skills/`)
 - [tdd-workflow](./.agents/skills/tdd-workflow/SKILL.md) — Red-Green-Refactor loop, Vitest/Pytest commands, modularity & WHY-only comments.

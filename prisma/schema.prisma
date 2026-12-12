@@ -137,7 +137,8 @@ model LineGroup {
   lineBotId   String   @map("line_bot_id")
   agentId     String   @map("agent_id")
   pdpaLane    PdpaLane @default(LANE_A_STANDARD) @map("pdpa_lane")
-  isActive    Boolean  @default(true) @map("is_active")
+  // Zero-Trust: auto-discovered groups stay inactive until SUPER_ADMIN activates and assigns an Agent + PDPA lane.
+  isActive    Boolean  @default(false) @map("is_active")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
 

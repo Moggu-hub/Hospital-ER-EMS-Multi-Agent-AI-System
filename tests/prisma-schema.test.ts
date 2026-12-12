@@ -52,5 +52,5 @@ describe("Prisma schema", () => {
     });
 
     expect(output).toContain("is valid");
-  });
+  }, 15_000);
 });

@@ -11,40 +11,45 @@
 - [x] TDD verification harness (`npm run verify`: typecheck, ESLint security rules, Vitest, secret-scanner, npm audit)
 
 ### Sprint 1: Auth, RBAC, Multi-OA Webhook, Admin Settings & Budget Guard
-- [ ] LINE Login v2.1 OAuth flow + signed `HttpOnly` cookie sessions + `SUPER_ADMIN` bootstrap
-- [ ] `PENDING` gate UI & user approval/scope management (`UserAgentScope`) with IDOR tests
-- [ ] AES-256-GCM encryption helper for `LineBot` secrets/tokens + Admin bot/group configuration UI
-- [ ] Multi-OA LINE Webhook endpoint with raw-body HMAC-SHA256 `X-Line-Signature` verification
-- [ ] Monthly Gemini budget tracker & Soft/Hard spend guard (`1,200` / `2,000` THB)
+- [x] LINE Login v2.1 OAuth flow + signed `HttpOnly` cookie sessions + `SUPER_ADMIN` bootstrap
+- [x] `PENDING` gate UI & user approval/scope management (`UserAgentScope`) with IDOR tests
+- [x] AES-256-GCM encryption helper for `LineBot` secrets/tokens + Admin bot/group configuration UI
+- [x] Multi-OA LINE Webhook endpoint with raw-body HMAC-SHA256 `X-Line-Signature` verification
+- [x] Monthly Gemini budget tracker & Soft/Hard spend guard (`1,200` / `2,000` THB)
 
 ### Sprint 2: `doc-worker` Extraction + PII Scrubber + Hybrid RAG with Citations
 - [ ] `doc-worker` PDF, Word (`.docx`), and Excel (`.xlsx`) text/table extraction endpoints
 - [ ] Local Regex PII Scrubber (Thai 13-digit National ID, phone numbers, HN patterns) for Lane A
 - [ ] Local Thai OCR skeleton in `doc-worker` (preparing Lane B)
-- [ ] Paid-tier Google Gen AI SDK embedding pipeline + `pgvector` + full-text hybrid search
+- [ ] Paid-tier Google Gen AI SDK embedding pipeline (`gemini-embedding-001` at `vector(768)`) + `pgvector` + full-text hybrid search
+- [ ] RAG document versioning (`isActive = false` to exclude superseded Guidelines/MOUs while preserving audit history)
+- [ ] Editable Gemini model ID strings across `AgentConfig` DB, Zod schemas, and Admin UI (removing hardcoded model enum limits)
+- [ ] SSRF-hardened External Link & Google Drive downloader/exporter (public links + optional read-only Service Account, 20 MB cap, private/metadata IP blocking) archiving snapshots into `StoredFile` + `KnowledgeChunk` with `source_url` metadata
 - [ ] Mandatory Zero-Hallucination Citation formatter (`file_name`, `page`, or `group_date`) + XML delimiter prompt wrapper
 
 ### Sprint 3: EMS Agent v1 (Auto-Triage, Q&A, Dashboard, Export, Audit, Master OA)
-- [ ] EMS plugin module (`src/agents/ems/`) with 5-category background triage (`gemini-2.5-flash-lite`)
-- [ ] `@mention` Q&A in LINE groups (hybrid RAG + read-only scoped SQL tool)
-- [ ] EMS Web Dashboard + scoped CSV download
+- [ ] EMS plugin module (`src/agents/ems/`) with 5-category background triage (`gemini-2.5-flash-lite`), Thai NIEMS levels (`แดง/เหลือง/เขียว/ขาว/ดำ`), 3 shifts (`เช้า 08:00-16:00`, `บ่าย 16:00-24:00`, `ดึก 00:00-08:00` midnight crossover), and Zero-Default Bias (`null` for missing timestamps)
+- [ ] Active LINE group `@mention` Q&A open to all group members (not blocked by Web `PENDING` gate) via `mentionees` (`isSelf === true`), `quotedMessageId` context lookup, and strictly Reply API (`replyToken`) only
+- [ ] Automatic detection and ingestion of Google Drive / external guideline URLs shared in active LINE group chats (flagging `ACCESS_DENIED` or failed links visibly in the Admin Review Queue)
+- [ ] EMS Web Dashboard + scoped CSV download + Emergency PHI Purge tool (atomic disk + `RawMessage` + `KnowledgeChunk` deletion with `AuditLog`) + AI Extraction Review Queue
 - [ ] Scoped DB edit UI with atomic immutable `AuditLog` writes
-- [ ] Safe LINE Admin export via 15-minute One-Time `ExportToken` links
-- [ ] Master OA 1-on-1 `SUPER_ADMIN` control commands
+- [ ] Safe LINE Admin export via 15-minute One-Time `ExportToken` links (strictly restricted to `ACTIVE` `SUPER_ADMIN` or scoped `ADMIN_WHITELIST`)
+- [ ] Master OA 1-on-1 `SUPER_ADMIN` control commands (+ Push API reserved strictly for `SUPER_ADMIN` budget/system alerts)
+- [ ] Daily automated PostgreSQL backup script with 14–30 day retention rotation
 
 ### Sprint 4: ER Service Agent (Plugin #2)
 - [ ] Isolated `src/agents/er/` plugin registration & domain tables/views
 - [ ] ER triage/RAG prompts, LINE group onboarding, and scoped Dashboard views
 
 ### Sprint 5: Stats & Official Docs Agent (Plugin #3)
-- [ ] Isolated `src/agents/stats-docs/` plugin accessible to all group members within scope
-- [ ] Read-only cross-period KPI queries + `gemini-2.5-pro` narrative drafting
-- [ ] Official Thai `.docx` memo/report generator inside `doc-worker`
+- [ ] Isolated `src/agents/stats-docs/` plugin accessible to all active group members and scoped dashboard users (not Super-Admin-only)
+- [ ] Explicit `allowedSourceAgentIds` on `AgentConfig` enabling read-only cross-agent KPI aggregations without cross-agent DB edits + `gemini-2.5-pro` narrative drafting
+- [ ] Official Thai `.docx` memo/report generator inside `doc-worker` (`ระเบียบงานสารบรรณ`: บันทึกข้อความ & หนังสือภายนอก, `TH Sarabun New` 16pt, official margins)
 
 ### Sprint 6: Refer Center Agent (Plugin #4 — Strict Lane B)
 - [ ] Isolated `src/agents/refer/` plugin locked to `LANE_B_STRICT_PHI`
-- [ ] Local Thai OCR + PHI redaction in `doc-worker` before any LLM processing
-- [ ] Encrypted raw image/document storage with automated TTL purge job & audit verification
+- [ ] Local Thai OCR + PHI redaction in `doc-worker` before any LLM processing (integrated with Admin AI Extraction Review Queue)
+- [ ] Encrypted raw image/document storage with scheduled Auto-Purge job deleting expired Lane B PHI files (`expiresAt < now()`) from disk + audit verification
 
 ---
 
@@ -69,3 +74,15 @@
 ### ADR-005: Prisma 7 Driver Adapter (`@prisma/adapter-pg`) + Standalone Next.js Build
 - **Decision:** Use Prisma 7 with `prisma.config.ts`, generated client in `src/generated/prisma`, `@prisma/adapter-pg`, Next.js `output: "standalone"`, and an npm `overrides` pin (`"effect": "3.22.6"`) for `@prisma/config`.
 - **Why:** Aligns with Prisma 7's explicit Postgres pool architecture, minimizes Docker image size and runtime RAM on the hospital VPS, and mitigates high-severity advisory `GHSA-7589-6fvf-x4pw` (`effect <= 3.22.0`) inside `prisma`'s `@prisma/config` dependency so `npm audit --audit-level=high` passes with zero vulnerabilities.
+
+### ADR-006: Signed Cookie Sessions, Branded `SafeStoragePath` Isolation & Offline Mocked-Repository TDD
+- **Decision:** Sign session cookies with HMAC-SHA256 (`SESSION_SECRET`) while always reloading live `User` role/status/scopes from PostgreSQL; confine local LINE media writes behind a branded `SafeStoragePath` type in `src/lib/storage/fs-sink.ts`; and structure Sprint 1 services around injectable repository interfaces (`ExportTokenRepository`, `AuthUserRepository`, `LineWebhookRepository`, `ApiUsageRepository`, `AdminServiceRepository`).
+- **Why:** Re-querying PostgreSQL ensures revoked or suspended access takes effect immediately without waiting for cookie expiry; branded `SafeStoragePath` enforces path-traversal confinement statically and keeps `security/detect-non-literal-fs-filename` enabled across the entire codebase except the 12-line disk sink; and repository interfaces keep all RBAC/IDOR/Crypto/Webhook tests deterministic and 100% runnable offline without local Docker.
+
+### ADR-007: LINE Quota Preservation, Group-vs-Web Permission Split & Embedding Standardization
+- **Decision:** Separate active LINE group read-only `@mention` Q&A (open to all members of active groups via `replyToken` and `mentionees.isSelf`) from Web Dashboard `PENDING` gates and privileged LINE Admin commands; isolate cross-agent read-only aggregation behind `AgentConfig.allowedSourceAgentIds`; store Gemini model IDs as editable strings; and standardize embeddings on `gemini-embedding-001` (`outputDimensionality: 768`).
+- **Why:** Prevents Web Dashboard onboarding gates from blocking frontline ER/EMS responders in active LINE groups while protecting admin mutations/exports, stays within LINE Thailand's free 25,000 replies/month quota, allows frictionless adoption of newer Gemini models, and guarantees consistent `vector(768)` similarity spaces unless intentionally re-indexed.
+
+### ADR-008: Shared-VPS Container Isolation & SSRF-Hardened External Link Ingestion
+- **Decision:** Isolate the Docker stack under project `name: er-line-ai`, bind Next.js strictly to `127.0.0.1:${APP_HOST_PORT:-3100}`, gate bundled Caddy behind the `standalone-caddy` profile and one-shot migrations behind a `tools` profile (`migrator` stage), and route all external Google Drive/guideline URL fetches through DNS-resolved IP filtering and snapshot archiving.
+- **Why:** Allows safe co-location alongside existing VPS containers (`openclaw`, `webapp`) with zero port 80/443 or network/volume collisions, prevents SSRF attacks against internal hospital/VPS metadata endpoints when users share links in LINE groups, and preserves cited document snapshots locally even if external links later expire.

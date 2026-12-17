@@ -11,25 +11,45 @@ import {
   buildOAuthStateCookieOptions,
   OAUTH_STATE_COOKIE_NAME,
 } from "@/lib/auth/session";
+import {
+  loadRuntimeSystemConfig,
+  SystemConfigError,
+} from "@/lib/config/system-config";
+import { createPrismaSystemConfigRepo } from "@/lib/config/system-config-repo";
+import { getDb } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import { resolvePublicOrigin } from "@/lib/http/origin";
 import { generateRandomToken } from "@/lib/security/crypto";
 
 export async function GET(request: NextRequest) {
-  const env = getEnv();
-  const state = generateRandomToken(24);
-  const redirectUri = `${resolvePublicOrigin(request)}/api/auth/line/callback`;
-  const authorizeUrl = buildLineAuthorizeUrl({
-    channelId: env.LINE_LOGIN_CHANNEL_ID,
-    redirectUri,
-    state,
-  });
+  try {
+    const env = getEnv();
+    const runtime = await loadRuntimeSystemConfig(
+      createPrismaSystemConfigRepo(getDb()),
+      env,
+    );
+    const state = generateRandomToken(24);
+    const redirectUri = `${resolvePublicOrigin(request)}/api/auth/line/callback`;
+    const authorizeUrl = buildLineAuthorizeUrl({
+      channelId: runtime.lineLoginChannelId,
+      redirectUri,
+      state,
+    });
 
-  const response = NextResponse.redirect(authorizeUrl);
-  response.cookies.set(
-    OAUTH_STATE_COOKIE_NAME,
-    state,
-    buildOAuthStateCookieOptions(process.env.NODE_ENV === "production"),
-  );
-  return response;
+    const response = NextResponse.redirect(authorizeUrl);
+    response.cookies.set(
+      OAUTH_STATE_COOKIE_NAME,
+      state,
+      buildOAuthStateCookieOptions(process.env.NODE_ENV === "production"),
+    );
+    return response;
+  } catch (error) {
+    if (error instanceof SystemConfigError) {
+      return NextResponse.json(
+        { error: error.message, code: error.code },
+        { status: error.statusCode },
+      );
+    }
+    throw error;
+  }
 }

@@ -5,7 +5,13 @@
 // You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
 // Provided on an "AS IS" basis without warranties; see LICENSE and DISCLAIMER.md.
 
+import {
+  formatOneTimeSetupBanner,
+  issueOneTimeSetupToken,
+} from "../src/lib/config/system-config";
+import { createPrismaSystemConfigRepo } from "../src/lib/config/system-config-repo";
 import { getDb } from "../src/lib/db";
+import { hasCompleteProcessEnvExternalSecrets } from "../src/lib/env";
 
 const EMS_SYSTEM_PROMPT = [
   "คุณคือผู้ช่วย AI ประจำหน่วยกู้ชีพ (EMS) โรงพยาบาล ใช้ข้อมูลจากฐานข้อมูลและเอกสารที่ยืนยันแล้วเท่านั้น",
@@ -49,6 +55,25 @@ async function main(): Promise<void> {
         status: "ACTIVE",
       },
     });
+  }
+
+  const tokenResult = await issueOneTimeSetupToken(
+    createPrismaSystemConfigRepo(db),
+    { hasEnvExternalSecrets: hasCompleteProcessEnvExternalSecrets() },
+  );
+
+  if (tokenResult.status === "issued") {
+    console.log(
+      formatOneTimeSetupBanner(
+        tokenResult.rawToken,
+        tokenResult.expiresAt,
+        process.env.APP_DOMAIN,
+      ),
+    );
+  } else if (tokenResult.status === "already_completed") {
+    console.log("Initial setup already completed and locked.");
+  } else {
+    console.log("External secrets configured via environment; web setup wizard locked.");
   }
 
   console.log("Seed completed: EMS AgentConfig ready.");

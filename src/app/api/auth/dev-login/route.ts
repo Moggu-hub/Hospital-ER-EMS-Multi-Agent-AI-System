@@ -16,6 +16,11 @@ import {
   SESSION_COOKIE_NAME,
   signSessionToken,
 } from "@/lib/auth/session";
+import {
+  loadRuntimeSystemConfig,
+  SystemConfigError,
+} from "@/lib/config/system-config";
+import { createPrismaSystemConfigRepo } from "@/lib/config/system-config-repo";
 import { getDb } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 
@@ -23,6 +28,24 @@ const devLoginSchema = z.object({
   lineUserId: z.string().trim().min(1).max(64),
   displayName: z.string().trim().min(1).max(120).optional(),
 });
+
+async function resolveDevSuperAdminId(
+  db: ReturnType<typeof getDb>,
+  env: ReturnType<typeof getEnv>,
+): Promise<string> {
+  try {
+    const runtime = await loadRuntimeSystemConfig(
+      createPrismaSystemConfigRepo(db),
+      env,
+    );
+    return runtime.superAdminLineUserId;
+  } catch (error) {
+    if (error instanceof SystemConfigError) {
+      return env.SUPER_ADMIN_LINE_USER_ID ?? "";
+    }
+    throw error;
+  }
+}
 
 export async function POST(request: Request) {
   // Never expose mock authentication in production builds/deployments.
@@ -40,13 +63,15 @@ export async function POST(request: Request) {
   }
 
   const env = getEnv();
-  const user = await upsertAuthenticatedUser(createPrismaAuthUserRepo(getDb()), {
+  const db = getDb();
+  const superAdminLineUserId = await resolveDevSuperAdminId(db, env);
+  const user = await upsertAuthenticatedUser(createPrismaAuthUserRepo(db), {
     profile: {
       lineUserId: parsed.data.lineUserId,
       displayName: parsed.data.displayName ?? `Dev (${parsed.data.lineUserId})`,
       pictureUrl: null,
     },
-    superAdminLineUserId: env.SUPER_ADMIN_LINE_USER_ID,
+    superAdminLineUserId,
   });
 
   const signedSession = signSessionToken(

@@ -7,6 +7,12 @@
 
 import { z } from "zod";
 
+const optionalTrimmedString = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => (value && value.length > 0 ? value : undefined));
+
 const envSchema = z
   .object({
     DATABASE_URL: z
@@ -25,10 +31,12 @@ const envSchema = z
       .string()
       .trim()
       .min(32, "must be at least 32 characters"),
-    LINE_LOGIN_CHANNEL_ID: z.string().trim().min(1, "is required"),
-    LINE_LOGIN_CHANNEL_SECRET: z.string().trim().min(1, "is required"),
-    SUPER_ADMIN_LINE_USER_ID: z.string().trim().min(1, "is required"),
-    GEMINI_API_KEY: z.string().trim().min(1, "is required"),
+    APP_DOMAIN: optionalTrimmedString,
+    // External secrets are optional in .env so first-run VPS deployments can configure them via /setup.
+    LINE_LOGIN_CHANNEL_ID: optionalTrimmedString,
+    LINE_LOGIN_CHANNEL_SECRET: optionalTrimmedString,
+    SUPER_ADMIN_LINE_USER_ID: optionalTrimmedString,
+    GEMINI_API_KEY: optionalTrimmedString,
     BUDGET_SOFT_LIMIT_THB: z.coerce.number().positive().default(1200),
     BUDGET_HARD_LIMIT_THB: z.coerce.number().positive().default(2000),
     DOC_WORKER_URL: z.string().trim().url().default("http://doc-worker:8000"),
@@ -58,4 +66,24 @@ export function parseEnv(
 
 export function getEnv(): AppEnv {
   return parseEnv(process.env);
+}
+
+export function hasCompleteEnvExternalSecrets(env: AppEnv): boolean {
+  return Boolean(
+    env.LINE_LOGIN_CHANNEL_ID &&
+      env.LINE_LOGIN_CHANNEL_SECRET &&
+      env.SUPER_ADMIN_LINE_USER_ID &&
+      env.GEMINI_API_KEY,
+  );
+}
+
+export function hasCompleteProcessEnvExternalSecrets(
+  source: Record<string, string | undefined> = process.env,
+): boolean {
+  return Boolean(
+    source.LINE_LOGIN_CHANNEL_ID?.trim() &&
+      source.LINE_LOGIN_CHANNEL_SECRET?.trim() &&
+      source.SUPER_ADMIN_LINE_USER_ID?.trim() &&
+      source.GEMINI_API_KEY?.trim(),
+  );
 }

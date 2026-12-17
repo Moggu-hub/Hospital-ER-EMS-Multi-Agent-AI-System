@@ -6,6 +6,8 @@
 // Provided on an "AS IS" basis without warranties; see LICENSE and DISCLAIMER.md.
 
 import { NextResponse } from "next/server";
+import { resolveSetupState } from "@/lib/config/system-config";
+import { createPrismaSystemConfigRepo } from "@/lib/config/system-config-repo";
 import { getDb } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import {
@@ -21,17 +23,33 @@ export async function POST(
   context: { params: Promise<{ botSlug: string }> },
 ) {
   try {
+    const env = getEnv();
+    const db = getDb();
+    const setupState = resolveSetupState(
+      await createPrismaSystemConfigRepo(db).findConfig(),
+      env,
+    );
+    // Fail closed until first-run system configuration is completed.
+    if (!setupState.setupCompleted) {
+      return NextResponse.json(
+        {
+          error: "System initial setup has not been completed yet.",
+          code: "SYSTEM_NOT_CONFIGURED",
+        },
+        { status: 503 },
+      );
+    }
+
     const { botSlug } = await context.params;
     const rawBody = await request.text();
     const signatureHeader = request.headers.get("x-line-signature");
-    const env = getEnv();
 
     const summary = await processLineWebhook({
       botSlug,
       rawBody,
       signatureHeader,
       encryptionKeyHex: env.APP_ENCRYPTION_KEY,
-      repo: createPrismaWebhookRepo(getDb()),
+      repo: createPrismaWebhookRepo(db),
       contentFetcher: fetchLineMessageContent,
     });
 

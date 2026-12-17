@@ -7,10 +7,32 @@
 
 import type { NextRequest } from "next/server";
 
+export function normalizeDomainHost(raw: string): string {
+  return raw
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/\/+$/, "");
+}
+
+export function resolveLineCallbackUrl(appDomain?: string): string {
+  const host = appDomain ? normalizeDomainHost(appDomain) : "";
+  return host
+    ? `https://${host}/api/auth/line/callback`
+    : "https://<APP_DOMAIN>/api/auth/line/callback";
+}
+
+export function resolveSetupPageUrl(appDomain?: string): string {
+  const host = appDomain ? normalizeDomainHost(appDomain) : "";
+  return host ? `https://${host}/setup` : "https://<APP_DOMAIN>/setup";
+}
+
 export function resolvePublicOrigin(request: NextRequest): string {
   const configuredDomain = process.env.APP_DOMAIN?.trim();
   if (process.env.NODE_ENV === "production" && configuredDomain) {
-    return `https://${configuredDomain}`;
+    const normalizedHost = normalizeDomainHost(configuredDomain);
+    if (normalizedHost.length > 0) {
+      return `https://${normalizedHost}`;
+    }
   }
   return new URL(request.url).origin;
 }

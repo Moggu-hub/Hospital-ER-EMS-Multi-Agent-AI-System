@@ -18,6 +18,7 @@ const REQUIRED_MODELS = [
   "AuditLog",
   "ExportToken",
   "ApiUsageLog",
+  "SystemConfig",
 ] as const;
 
 describe("Prisma schema", () => {

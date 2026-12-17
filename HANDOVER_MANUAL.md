@@ -5,19 +5,26 @@
 - **Production / VPS Deployment:** Docker Engine + Docker Compose v2, a domain pointing to the VPS (ports `80` and `443` open for Caddy automatic HTTPS), and at least 2 GB RAM (compose limits total container RAM to ~1.66 GB).
 - **Windows PowerShell Note:** If Windows Execution Policy blocks `npm.ps1`, run **`npm.cmd`** and **`npx.cmd`** (e.g., `npm.cmd run verify`).
 
-## 2. Environment Variables (`.env.example`)
+## 2. Two-Tier Environment & Web Setup (`.env.example`, `/setup`, `/admin/settings`)
 Copy `.env.example` to `.env` (NEVER commit `.env` to Git):
+
+### Tier 1 — Required Bootstrap Variables (`.env` on host/VPS)
 - `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_URL`: PostgreSQL 16 connection string. Inside Docker Compose, host is `db`; for local DB outside Docker, use `localhost`.
-- `APP_DOMAIN`: Public HTTPS hostname for Caddy/Nginx (used for LINE Webhook & LINE Login callback URLs).
+- `APP_DOMAIN`: Public HTTPS hostname for Caddy/Nginx (hostname only without `https://`; used for LINE Webhook & LINE Login callback URLs).
 - `APP_HOST_PORT`: Localhost port (`127.0.0.1:<port>`) bound on the VPS host for reverse proxy forwarding (default `3100`).
-- `APP_ENCRYPTION_KEY`: 64-character hex string (32 bytes) used for AES-256-GCM encryption of LINE channel secrets/tokens in DB.
-  Generate with: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`
+- `APP_ENCRYPTION_KEY`: 64-character hex string (32 bytes) used for AES-256-GCM encryption of `LineBot` and `SystemConfig` secrets in PostgreSQL.
+  Generate with: `openssl rand -hex 32`
 - `SESSION_SECRET`: Minimum 32-character random secret for signing session cookies.
-- `LINE_LOGIN_CHANNEL_ID` & `LINE_LOGIN_CHANNEL_SECRET`: From LINE Developers Console (LINE Login channel).
-- `SUPER_ADMIN_LINE_USER_ID`: Physician owner's LINE User ID (`U...`) bootstrapped as `SUPER_ADMIN`.
-- `GEMINI_API_KEY`: Paid Tier Google Gen AI API key (never free-tier or unofficial wrappers).
-- `BUDGET_SOFT_LIMIT_THB` / `BUDGET_HARD_LIMIT_THB`: Monthly spend limits in THB (default `1200` / `2000`).
+- `BUDGET_SOFT_LIMIT_THB` / `BUDGET_HARD_LIMIT_THB`: Default monthly spend limits in THB (`1200` / `2000`; overridden once saved in `/setup` or `/admin/settings`).
 - `DOC_WORKER_URL`: Internal FastAPI URL (default `http://doc-worker:8000`).
+
+### Tier 2 — External Secrets (Web Setup Wizard `/setup` & `/admin/settings`)
+Leave `LINE_LOGIN_CHANNEL_ID`, `LINE_LOGIN_CHANNEL_SECRET`, `SUPER_ADMIN_LINE_USER_ID`, and `GEMINI_API_KEY` commented out on VPS so the owner enters them securely over HTTPS instead of sharing keys in deployment chat:
+1. Running `npm run db:seed` (via `docker compose --profile tools run --rm migrate`) creates a 60-minute single-use **One-Time Setup Token** (stored as SHA-256 hash in `system_configs`).
+2. If the token expires before first-run setup finishes, generate a new one on the VPS with: `npm run setup:token` (or `docker compose --profile tools run --rm migrate npm run setup:token`).
+3. Visit `https://<APP_DOMAIN>/setup` and submit the token + external keys. The app encrypts secrets with AES-256-GCM, bootstraps `SUPER_ADMIN`, writes an `AuditLog`, erases the setup token hash, and permanently locks `/setup` (`404`).
+4. Afterwards, `SUPER_ADMIN` can view masked values and rotate keys or budget caps anytime in `/admin/settings` without restarting Docker.
+*(Optional legacy fallback: if all 4 Tier-2 variables are present in `.env`, the system locks `/setup` automatically and uses `.env` until saved in `/admin/settings`.)*
 
 ## 3. Running Verification Gate (`npm run verify`)
 Always verify before deploying or ending a sprint:

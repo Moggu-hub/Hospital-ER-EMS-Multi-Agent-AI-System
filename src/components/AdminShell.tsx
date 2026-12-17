@@ -13,6 +13,7 @@ const ADMIN_NAV_ITEMS = [
   { href: "/admin/users", label: "ผู้ใช้งาน & สิทธิ์" },
   { href: "/admin/agents", label: "Agents & LINE OA" },
   { href: "/admin/budget", label: "งบประมาณ AI" },
+  { href: "/admin/settings", label: "ตั้งค่าระบบ & API Keys" },
   { href: "/admin/audit-logs", label: "บันทึก Audit Log" },
 ] as const;
 

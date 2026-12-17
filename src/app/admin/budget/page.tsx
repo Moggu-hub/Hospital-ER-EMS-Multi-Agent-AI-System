@@ -70,7 +70,7 @@ export default async function AdminBudgetPage() {
             {budget.hardLimitExceeded
               ? "เกิน Hard Limit แล้ว: ระบบระงับงานเบื้องหลังอัตโนมัติ (SUPER_ADMIN ยังใช้งานได้)"
               : budget.softAlertTriggered
-                ? "ถึงเกณฑ์แจ้งเตือน Soft Alert (1,200 บาท): กรุณาตรวจสอบปริมาณการใช้งาน"
+                ? `ถึงเกณฑ์แจ้งเตือน Soft Alert (${budget.softLimitThb.toLocaleString()} บาท): กรุณาตรวจสอบปริมาณการใช้งาน`
                 : "สถานะปกติ: ยังอยู่ในกรอบงบประมาณรายเดือน"}
           </p>
         </section>

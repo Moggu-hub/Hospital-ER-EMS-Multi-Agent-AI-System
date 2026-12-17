@@ -16,6 +16,7 @@
 - [x] AES-256-GCM encryption helper for `LineBot` secrets/tokens + Admin bot/group configuration UI
 - [x] Multi-OA LINE Webhook endpoint with raw-body HMAC-SHA256 `X-Line-Signature` verification
 - [x] Monthly Gemini budget tracker & Soft/Hard spend guard (`1,200` / `2,000` THB)
+- [x] Two-tier bootstrap `.env` + one-time-token `/setup` web wizard (permanent `404` lock) + `/admin/settings` AES-256-GCM key rotation UI
 
 ### Sprint 2: `doc-worker` Extraction + PII Scrubber + Hybrid RAG with Citations
 - [ ] `doc-worker` PDF, Word (`.docx`), and Excel (`.xlsx`) text/table extraction endpoints
@@ -86,3 +87,7 @@
 ### ADR-008: Shared-VPS Container Isolation & SSRF-Hardened External Link Ingestion
 - **Decision:** Isolate the Docker stack under project `name: er-line-ai`, bind Next.js strictly to `127.0.0.1:${APP_HOST_PORT:-3100}`, gate bundled Caddy behind the `standalone-caddy` profile and one-shot migrations behind a `tools` profile (`migrator` stage), and route all external Google Drive/guideline URL fetches through DNS-resolved IP filtering and snapshot archiving.
 - **Why:** Allows safe co-location alongside existing VPS containers (`openclaw`, `webapp`) with zero port 80/443 or network/volume collisions, prevents SSRF attacks against internal hospital/VPS metadata endpoints when users share links in LINE groups, and preserves cited document snapshots locally even if external links later expire.
+
+### ADR-009: Two-Tier Bootstrap Environment & One-Time Token Web Setup Wizard
+- **Decision:** Separate `.env` into Tier-1 host bootstrap variables (`DATABASE_URL`, `APP_ENCRYPTION_KEY`, `SESSION_SECRET`, `APP_DOMAIN`, `APP_HOST_PORT`) and Tier-2 external secrets (`LINE_LOGIN_CHANNEL_ID`, `LINE_LOGIN_CHANNEL_SECRET`, `SUPER_ADMIN_LINE_USER_ID`, `GEMINI_API_KEY`) stored AES-256-GCM encrypted in `SystemConfig` via a single-use SHA-256-hashed setup token (`setup_token_hash`, 60-min TTL, rate-limited `/api/setup`, atomic conditional update, permanent `404` lock upon completion) plus `/admin/settings` for `SUPER_ADMIN` key rotation.
+- **Why:** Lets VPS deployment automation stand up the Docker stack without the physician owner ever pasting Paid-Tier Gemini or LINE Login secrets into deployment chat logs, prevents first-run setup hijacking, and allows runtime key/budget rotation without container restarts.

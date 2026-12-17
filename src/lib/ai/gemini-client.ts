@@ -13,6 +13,8 @@ import {
   type BudgetReadRepository,
 } from "@/lib/ai/budget-guard";
 import { calculateGeminiCostThb } from "@/lib/ai/pricing";
+import { loadRuntimeSystemConfig } from "@/lib/config/system-config";
+import { createPrismaSystemConfigRepo } from "@/lib/config/system-config-repo";
 import { getDb } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 
@@ -130,14 +132,18 @@ export function createPrismaUsageRepo(db: PrismaClient): ApiUsageRepository {
   };
 }
 
-export function createDefaultGeminiService(db: PrismaClient = getDb()) {
+export async function createDefaultGeminiService(db: PrismaClient = getDb()) {
   const env = getEnv();
+  const runtime = await loadRuntimeSystemConfig(
+    createPrismaSystemConfigRepo(db),
+    env,
+  );
   // Official Google Gen AI SDK initialized strictly with Paid Tier GEMINI_API_KEY.
-  const sdkClient = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+  const sdkClient = new GoogleGenAI({ apiKey: runtime.geminiApiKey });
   return createGeminiService({
     sdkClient,
     usageRepo: createPrismaUsageRepo(db),
-    softLimitThb: env.BUDGET_SOFT_LIMIT_THB,
-    hardLimitThb: env.BUDGET_HARD_LIMIT_THB,
+    softLimitThb: runtime.budgetSoftLimitThb,
+    hardLimitThb: runtime.budgetHardLimitThb,
   });
 }

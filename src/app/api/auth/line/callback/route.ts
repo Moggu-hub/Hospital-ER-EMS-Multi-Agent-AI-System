@@ -18,6 +18,11 @@ import {
   SESSION_COOKIE_NAME,
   signSessionToken,
 } from "@/lib/auth/session";
+import {
+  loadRuntimeSystemConfig,
+  SystemConfigError,
+} from "@/lib/config/system-config";
+import { createPrismaSystemConfigRepo } from "@/lib/config/system-config-repo";
 import { getDb } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 import { resolvePublicOrigin } from "@/lib/http/origin";
@@ -25,6 +30,11 @@ import { resolvePublicOrigin } from "@/lib/http/origin";
 export async function GET(request: NextRequest) {
   try {
     const env = getEnv();
+    const db = getDb();
+    const runtime = await loadRuntimeSystemConfig(
+      createPrismaSystemConfigRepo(db),
+      env,
+    );
     const origin = resolvePublicOrigin(request);
     const cookieStore = await cookies();
     const expectedState = cookieStore.get(OAUTH_STATE_COOKIE_NAME)?.value;
@@ -34,10 +44,10 @@ export async function GET(request: NextRequest) {
       returnedState: request.nextUrl.searchParams.get("state"),
       expectedState,
       redirectUri: `${origin}/api/auth/line/callback`,
-      channelId: env.LINE_LOGIN_CHANNEL_ID,
-      channelSecret: env.LINE_LOGIN_CHANNEL_SECRET,
-      superAdminLineUserId: env.SUPER_ADMIN_LINE_USER_ID,
-      repo: createPrismaAuthUserRepo(getDb()),
+      channelId: runtime.lineLoginChannelId,
+      channelSecret: runtime.lineLoginChannelSecret,
+      superAdminLineUserId: runtime.superAdminLineUserId,
+      repo: createPrismaAuthUserRepo(db),
     });
 
     const signedSession = signSessionToken(
@@ -58,7 +68,7 @@ export async function GET(request: NextRequest) {
     response.cookies.delete(OAUTH_STATE_COOKIE_NAME);
     return response;
   } catch (error) {
-    if (error instanceof LineOAuthError) {
+    if (error instanceof LineOAuthError || error instanceof SystemConfigError) {
       return NextResponse.json(
         { error: error.message, code: error.code },
         { status: error.statusCode },

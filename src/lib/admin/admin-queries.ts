@@ -8,13 +8,16 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { getMonthStartUtc } from "@/lib/ai/budget-guard";
 import { toMaskedBotView } from "@/lib/admin/admin-service";
+import { loadBudgetLimits } from "@/lib/config/system-config";
+import { createPrismaSystemConfigRepo } from "@/lib/config/system-config-repo";
 import { getDb } from "@/lib/db";
 import { getEnv } from "@/lib/env";
 
 export async function loadBudgetDashboardData(db: PrismaClient = getDb()) {
   const env = getEnv();
   const monthStart = getMonthStartUtc();
-  const [totalAgg, byAgent, byModel, agents] = await Promise.all([
+  const [limits, totalAgg, byAgent, byModel, agents] = await Promise.all([
+    loadBudgetLimits(createPrismaSystemConfigRepo(db), env),
     db.apiUsageLog.aggregate({
       where: { createdAt: { gte: monthStart } },
       _sum: { estimatedCostThb: true, inputTokens: true, outputTokens: true },
@@ -40,10 +43,10 @@ export async function loadBudgetDashboardData(db: PrismaClient = getDb()) {
     totalSpendThb,
     totalInputTokens: totalAgg._sum.inputTokens ?? 0,
     totalOutputTokens: totalAgg._sum.outputTokens ?? 0,
-    softLimitThb: env.BUDGET_SOFT_LIMIT_THB,
-    hardLimitThb: env.BUDGET_HARD_LIMIT_THB,
-    softAlertTriggered: totalSpendThb >= env.BUDGET_SOFT_LIMIT_THB,
-    hardLimitExceeded: totalSpendThb >= env.BUDGET_HARD_LIMIT_THB,
+    softLimitThb: limits.softLimitThb,
+    hardLimitThb: limits.hardLimitThb,
+    softAlertTriggered: totalSpendThb >= limits.softLimitThb,
+    hardLimitExceeded: totalSpendThb >= limits.hardLimitThb,
     byAgent: byAgent.map((row) => ({
       agentId: row.agentId ?? "system",
       agentLabel: row.agentId ? (agentNameMap.get(row.agentId) ?? row.agentId) : "System",

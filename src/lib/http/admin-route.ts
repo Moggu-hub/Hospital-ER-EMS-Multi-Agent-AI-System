@@ -7,6 +7,7 @@
 
 import { NextResponse } from "next/server";
 import { AdminOperationError } from "@/lib/admin/admin-service";
+import { SystemConfigError } from "@/lib/config/system-config";
 import { toAuthErrorResponse } from "@/lib/rbac";
 
 export function extractClientIp(request: Request): string | null {
@@ -22,7 +23,7 @@ export function handleAdminRouteError(error: unknown): NextResponse {
   if (authResponse) {
     return authResponse;
   }
-  if (error instanceof AdminOperationError) {
+  if (error instanceof AdminOperationError || error instanceof SystemConfigError) {
     return NextResponse.json(
       { error: error.message, code: error.code },
       { status: error.statusCode },

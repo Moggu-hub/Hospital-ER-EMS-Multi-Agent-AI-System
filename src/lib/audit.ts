@@ -31,13 +31,19 @@ export interface WriteAuditParams {
 const SENSITIVE_KEY_NAMES = new Set([
   "encryptedchannelsecret",
   "encryptedaccesstoken",
+  "encryptedlineloginsecret",
+  "encryptedgeminiapikey",
   "channelsecret",
   "accesstoken",
+  "lineloginchannelsecret",
+  "geminiapikey",
   "sessionsecret",
   "password",
   "apikey",
   "appencryptionkey",
   "rawtoken",
+  "setuptoken",
+  "setuptokenhash",
 ]);
 
 function isSensitiveKey(key: string): boolean {
